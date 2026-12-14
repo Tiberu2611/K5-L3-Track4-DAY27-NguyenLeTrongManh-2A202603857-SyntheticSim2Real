@@ -2,11 +2,11 @@
 
 ## 1. Khai báo sử dụng công cụ AI
 
-Tôi dùng OpenAI Codex trong suốt bài lab. Ở CP0, Codex giúp tôi đọc đề, kiểm tra môi trường, soạn bản nháp 5 dự đoán kèm giải thích và chạy `python run.py check CP0`.
+Tôi dùng OpenAI Codex để hỗ trợ đọc đề, giải thích những chỗ tôi còn thắc mắc và viết mã. Tôi tự chạy kiểm tra từng checkpoint trên máy, từ CP0 đến CP6.
 
-Codex viết mã cho cả năm tệp trong bài và sửa bốn lỗi cài sẵn.
+Ở CP0, Codex giúp tôi kiểm tra môi trường, soạn bản nháp 5 dự đoán kèm giải thích và chạy `python run.py check CP0`. Từ CP1 đến CP5, Codex viết các hàm còn thiếu trong năm tệp và sửa bốn lỗi cài sẵn.
 
-| Tệp | Phần Codex thực hiện |
+| Tệp | Phần việc có sự hỗ trợ của Codex |
 |---|---|
 | CP1 · `starter/audit.py` | Giải thích vì sao chia theo khung gây rò rỉ cảnh, sửa dấu của `optimism_gap`, viết ba hàm còn thiếu và chạy kiểm thử CP1. |
 | CP2 · `starter/label_trust.py` | Sửa cách tính diện tích hộp, viết các hàm tính IoU, lọc nhãn theo thứ tự ưu tiên và đánh giá bộ lọc trên tập kiểm tay. |
@@ -18,7 +18,11 @@ Codex viết mã cho cả năm tệp trong bài và sửa bốn lỗi cài sẵn
 
 ## 2. Kiểm chứng độc lập
 
-Tôi tự chạy kiểm thử CP2, tạo kết quả và chấm thử trên máy. Một ảnh có thể mắc nhiều lỗi cùng lúc. Nếu bộ lọc tính ảnh đó vào cả hai nhóm, tổng số mẫu sau khi phân loại sẽ vượt quá số mẫu đầu vào.
+Ở CP0, tôi kiểm tra môi trường, dữ liệu theo MSHV và phần dự đoán. Từ CP1 đến CP5, tôi lần lượt chạy bộ kiểm thử của từng phần. Đến CP6, tôi chạy toàn bộ quy trình trên dữ liệu cá nhân, chấm thử trên hai bộ dữ liệu công khai P1 và P2 rồi kiểm tra hồ sơ nộp bài. Codex cũng chạy lại các kiểm thử trên một bản sao của commit để đối chiếu kết quả.
+
+### Kiểm tra cách đếm mẫu lỗi ở CP2
+
+Một ảnh có thể vừa lệch hộp vừa có vật thể chưa gán nhãn. Nếu bộ lọc đếm ảnh đó ở cả hai nhóm, tổng số mẫu giữ lại và số mẫu bị loại sẽ vượt quá số mẫu đầu vào.
 
 Trong bài kiểm tra `R2.filter_label_trust`, bộ chấm công khai đưa vào bốn mẫu. Bộ lọc giữ một mẫu, loại một mẫu thiếu vật, một mẫu lệch hộp và một mẫu thừa vật. Trong [cp2_label_trust.json](../results/cp2_label_trust.json), 445 mẫu được giữ và mỗi nhóm lỗi có 65 mẫu. Cộng lại được 445 + 65 + 65 + 65 = 640, đúng bằng số mẫu ban đầu.
 
