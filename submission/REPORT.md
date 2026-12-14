@@ -6,7 +6,7 @@
 
 ## 1. Dự đoán
 
-Các dự đoán dưới đây được lập trước khi chạy thí nghiệm. Mục 6 sẽ đối chiếu từng dự đoán với kết quả trên dữ liệu cá nhân.
+Tôi giữ nguyên 5 dự đoán trước khi chạy thí nghiệm để đối chiếu với kết quả ở mục 6.
 
 | # | Câu hỏi | Dự đoán |
 |---|---|---|
@@ -18,38 +18,46 @@ Các dự đoán dưới đây được lập trước khi chạy thí nghiệm.
 
 ## 2. Kiểm toán ban đầu và rò rỉ cảnh (CP1)
 
-Khi chia theo cảnh, `det-v1` bỏ sót **27 trong 60 ca dương tính đêm mưa**. Recall toàn tập vẫn đạt 87,58% vì nhóm đêm mưa chỉ chiếm 60 trong 306 ca dương tính. Riêng nhóm ban ngày quang đãng có 180 ca dương tính và mô hình nhận ra 172 ca.
+Nếu chỉ nhìn Recall toàn tập là 87,58%, tôi sẽ khó nhận ra `det-v1` bỏ sót tới **27 trong 60 ca dương tính đêm mưa**. Trong 306 ca dương tính của tập kiểm định, riêng nhóm ban ngày quang đãng đã chiếm 180 ca. Mô hình nhận ra 172 ca trong nhóm này, kéo Recall chung lên cao.
 
-| Cách chia | Cảnh chung giữa train và validation | Recall ban ngày | Recall đêm mưa | Macro Recall |
+| Cách chia | Số cảnh có mặt ở cả hai tập | Recall ban ngày | Recall đêm mưa | Macro Recall |
 |---|---:|---:|---:|---:|
 | Theo cảnh (`honest_split`) | 0 | 95,56% | 55,00% | 85,28% |
 | Theo khung (`leaky_split`) | 216 | 97,22% | 95,45% | 96,14% |
 
-Khi chia theo khung, cả 432 khung kiểm định đều thuộc những cảnh đã xuất hiện trong tập huấn luyện. Mô hình có thể dựa vào phông nền quen thuộc. Độ thổi phồng Recall đêm mưa là **95,45% − 55,00% = 40,45 điểm phần trăm**. Hàm `group_scene_split` giữ các khung cùng cảnh ở cùng một phía, nên số cảnh chung về 0.
+Chỉ cần đổi cách chia tập, Recall đêm mưa đã tăng từ 55,00% lên 95,45%, chênh 40,45 điểm phần trăm. Khi chia theo khung, cả 432 khung kiểm định đều thuộc những cảnh mô hình đã thấy lúc huấn luyện. Hai khung liền nhau có thể cùng ghi lại một người đi qua cùng một phông nền. Vì thế, điểm kiểm định có thể cao ngay cả khi mô hình còn bỏ sót nhiều người ở những cảnh mới.
+
+Hàm `group_scene_split` đưa tất cả khung của một cảnh vào cùng một tập. Sau khi chia lại, số cảnh chung giữa tập huấn luyện và tập kiểm định bằng 0.
 
 ![So sánh Recall theo nhóm và cách chia tập](../results/fig_cp1_slices.png)
 
 ## 3. Làm sạch dữ liệu AI sinh và cỡ mẫu hiệu dụng (CP2–CP3)
 
-| Bước | Số mẫu loại ở bước này | Số mẫu còn lại |
+| Bước | Số mẫu loại hoặc không chọn | Số mẫu còn lại |
 |---|---:|---:|
 | Dữ liệu AI sinh ban đầu | 0 | 640 |
-| Kiểm tra nhãn | 65 thiếu vật, 65 lệch hộp, 65 thừa vật chưa gán nhãn | 445 |
-| Loại mẫu giống tập kiểm định | 22 | 423 |
+| Kiểm tra nhãn | 65 thiếu vật, 65 lệch hộp, 65 có vật thể chưa gán nhãn | 445 |
+| Loại mẫu quá giống mẫu trong tập kiểm định | 22 | 423 |
 | Khử mẫu gần trùng trong nhóm còn lại | 85 | 338 |
 | Chọn mẫu theo độ bất định và hạn mức từng lớp | 198 ngoài ngân sách | 140 |
 
-Mỗi mẫu lỗi chỉ được tính ở bước đầu tiên phát hiện lỗi. Trong 60 mẫu kiểm tay, cả 38 mẫu được giữ đều sạch và bộ lọc loại được toàn bộ mẫu bẩn. Precision của nhóm giữ lại và Recall loại mẫu bẩn đều đạt 100% trên tập kiểm tay. Kết quả này chưa đủ để khẳng định cả 445 mẫu đều sạch.
+Một ảnh có thể vừa lệch hộp vừa có vật thể chưa gán nhãn. Để tránh đếm hai lần, bộ lọc chỉ ghi nhận lỗi đầu tiên theo thứ tự kiểm tra. Sau bước này, 445 trong 640 mẫu được giữ lại.
 
-CP3 thử chọn 140 mẫu mà `v1` còn phân vân. Khi trộn ở CP5, `run.py` dùng đủ **338 mẫu AI đã làm sạch** và **407 mẫu mô phỏng đã hiệu chỉnh**, đúng với số lượng trong [tệp bàn giao](../results/candidate_v2.json).
+Trong 60 mẫu đã kiểm tra thủ công, cả 38 mẫu qua bộ lọc đều có nhãn đúng. Bộ lọc cũng loại được toàn bộ mẫu sai nhãn. Precision khi giữ mẫu sạch và Recall khi loại mẫu lỗi đều đạt 100% trên tập kiểm tay. Với chừng đó mẫu, tôi chưa thể kết luận cả 445 mẫu đều sạch.
+
+Ở CP3, ngân sách chỉ cho phép chọn 140 mẫu. Bộ chọn ưu tiên những mẫu mà `v1` dự đoán với xác suất gần 0,5, đồng thời bảo đảm hạn mức tối thiểu cho từng lớp. Sang CP5, `run.py` dùng cả 338 mẫu AI đã làm sạch cùng 407 mẫu mô phỏng đã hiệu chỉnh. Đây là số mẫu ghi trong [tệp bàn giao](../results/candidate_v2.json).
 
 ![Số mẫu sau từng bước lọc và chọn theo ngân sách](../results/fig_cp3_funnel.png)
 
-**Vì sao lặp mẫu có giới hạn?** Tập huấn luyện cá nhân có 672 khung khác và 12 khung đêm mưa. Gán trọng số 15 cho mỗi khung đêm mưa tạo ra 672 + 12 × 15 = 852 lượt danh nghĩa. Theo công thức Kish, ESS toàn tập bằng 852² / (672 + 12 × 15²) = **215,27**. Nếu có 852 mẫu độc lập với trọng số bằng nhau, ESS bằng 852. Lặp mẫu làm 12 khung này ảnh hưởng nhiều hơn đến mô hình nhưng không bổ sung cảnh mưa mới.
+### Lặp 15 lần thì mô hình học thêm được bao nhiêu?
+
+Tập huấn luyện của tôi có 12 khung đêm mưa và 672 khung ở các điều kiện khác. Khi mỗi khung đêm mưa có trọng số 15, tổng số lượt danh nghĩa là 672 + 12 × 15 = 852. Nếu cả 852 lượt là các mẫu độc lập có trọng số bằng nhau, cỡ mẫu hiệu dụng (ESS) cũng bằng 852.
+
+Ở đây, 12 khung cũ đóng góp tới 180 lượt. Theo công thức Kish, ESS của toàn tập chỉ còn **852² / (672 + 12 × 15²) = 215,27**. Mô hình chú ý nhiều hơn đến những cảnh mưa đã có, nhưng vẫn chỉ thấy từng ấy cảnh.
 
 ## 4. Thu hẹp khoảng cách Sim-to-Real (CP4)
 
-Trong 420 mẫu mô phỏng, 9 mẫu chứa NaN hoặc Inf và 4 mẫu có giá trị vượt ngưỡng. Sau khi loại 13 mẫu này, khoảng cách L2 giữa hai vector trung bình là **10,460683**. Log đêm mưa thật có **17,99%** phần tử bị mất tín hiệu (`dropout_p = 0.179911`).
+Trong 420 mẫu mô phỏng, 9 mẫu chứa NaN hoặc Inf và 4 mẫu có giá trị vượt ngưỡng. Sau khi loại 13 mẫu này, tôi so sánh trung bình từng kênh của dữ liệu mô phỏng với dữ liệu đêm mưa thật còn tín hiệu. Khoảng cách L2 giữa hai vector trung bình là 10,460683. Trong log thật, 17,99% giá trị bị mất tín hiệu (`dropout_p = 0.179911`).
 
 | Cấu hình | Recall đêm mưa | Recall ban ngày | F1 ban ngày |
 |---|---:|---:|---:|
@@ -58,15 +66,19 @@ Trong 420 mẫu mô phỏng, 9 mẫu chứa NaN hoặc Inf và 4 mẫu có giá 
 | Nhiễu rộng (`wide_dr`) | 55,00% | 95,00% | 96,07% |
 | Nhiễu theo log thật (`targeted_dr`) | **98,33%** | 91,11% | 92,66% |
 
-Dữ liệu mô phỏng gốc lệch tâm, lệch thang đo và thiếu hiện tượng mất tín hiệu. Dù Recall đêm mưa tăng 8,33 điểm phần trăm, Recall ban ngày giảm đến 37,22%. Với `wide_dr`, tỷ lệ mất tín hiệu 78% cao hơn bốn lần mức đo được, cộng thêm nhiễu biên độ ±340% làm mất nhiều thông tin phân loại.
+Trộn thẳng dữ liệu mô phỏng giúp Recall đêm mưa tăng 8,33 điểm phần trăm, nhưng Recall ban ngày từ 95,56% giảm xuống còn 37,22%. Dữ liệu mô phỏng có nhãn đúng mà vẫn gây ra vấn đề này vì các kênh đặc trưng lệch cả giá trị trung bình lẫn thang đo so với dữ liệu thật. Mô phỏng gốc cũng thiếu hiện tượng mất tín hiệu khi trời mưa.
 
-Targeted DR ước lượng trung bình và độ lệch chuẩn từng kênh trên các giá trị còn tín hiệu, rồi mới mô phỏng mất tín hiệu. Nhờ vậy các số 0 do mất tín hiệu chỉ được tính một lần. Recall đêm mưa tăng **35 điểm phần trăm** so với mô phỏng gốc. Tuy nhiên, Recall ban ngày giảm 4,44 điểm phần trăm so với `v1`, vượt giới hạn 4 điểm của CP5. Vì vậy cần đánh giá tiếp khi phối hợp cả hai nguồn.
+Trong khi đó, `wide_dr` làm mất 78% tín hiệu, cao hơn bốn lần tỷ lệ đo được. Với mức nhiễu biên độ ±340%, mô hình dễ mất cả những đặc trưng giúp phân biệt người đi bộ và xe đạp với phông nền. Recall đêm mưa dừng ở 55,00%, bằng mức chỉ dùng dữ liệu thật.
+
+Targeted DR tính trung bình và độ lệch chuẩn của từng kênh trên những giá trị còn tín hiệu. Sau khi căn chỉnh dữ liệu mô phỏng theo các thống kê đó, thuật toán mới cho một phần giá trị về 0 theo tỷ lệ đo được. Cách làm này tránh tính ảnh hưởng của mất tín hiệu hai lần.
+
+So với mô phỏng gốc, Recall đêm mưa tăng 35 điểm phần trăm. Tuy nhiên, Recall ban ngày vẫn thấp hơn `v1` tới 4,44 điểm phần trăm. Mức giảm này vượt giới hạn 4 điểm của CP5. Tôi muốn biết liệu khi phối hợp cả hai nguồn dữ liệu, mô hình có giữ được mức cải thiện ban đêm mà vẫn đạt yêu cầu ban ngày hay không.
 
 ![So sánh bốn phương án dùng dữ liệu mô phỏng](../results/fig_cp4_sim_dr.png)
 
 ## 5. Tỷ lệ trộn, hiệu chuẩn và bàn giao det-v2 (CP5)
 
-**Chọn α = 0,30 và ngưỡng quyết định 0,50.** Trên cùng tập kiểm định thật, số ca đêm mưa bị bỏ sót giảm từ 27 xuống 1. Đổi lại, số ca ban ngày bị bỏ sót tăng từ 8 lên 15 và số báo động giả ban ngày tăng từ 3 lên 9.
+Tôi chọn **α = 0,30 và ngưỡng quyết định 0,50**. Với cùng tổng trọng số huấn luyện, dữ liệu thật chiếm 70% và dữ liệu tổng hợp chiếm 30%. Trên cùng tập kiểm định thật, số ca đêm mưa bị bỏ sót giảm từ 27 xuống 1. Ban ngày, số ca bỏ sót tăng từ 8 lên 15 và số báo động giả tăng từ 3 lên 9.
 
 | Huấn luyện cùng tổng trọng số 684 | Recall đêm mưa | F1 ban ngày |
 |---|---:|---:|
@@ -75,9 +87,9 @@ Targeted DR ước lượng trung bình và độ lệch chuẩn từng kênh tr
 | Trộn AI chưa lọc và mô phỏng chưa hiệu chỉnh, α = 0,30 | 61,67% | 61,27% |
 | `det-v2` dùng AI đã lọc và Targeted DR, α = 0,30 | **98,33%** | **93,22%** |
 
-### Ràng buộc ban ngày
+### Vì sao dừng ở 30% dữ liệu tổng hợp?
 
-Từ mức gốc, mỗi chỉ số được giảm tối đa 4 điểm phần trăm. F1 phải đạt ít nhất 92,90% và Recall phải đạt ít nhất 91,56%. Trong bốn tỷ lệ hợp lệ 0%, 10%, 20% và 30%, tỷ lệ 30% có Recall đêm mưa cao nhất. So với `v1`, F1 ban ngày giảm 3,68 điểm và Recall ban ngày giảm 3,89 điểm.
+So với `v1`, cả F1 và Recall ban ngày đều chỉ được giảm tối đa 4 điểm phần trăm. Như vậy, F1 phải đạt ít nhất 92,90% và Recall phải đạt ít nhất 91,56%. Trong bốn tỷ lệ đáp ứng điều kiện này (0%, 10%, 20% và 30%), tỷ lệ 30% cho Recall đêm mưa cao nhất. Khi đó F1 ban ngày giảm 3,68 điểm phần trăm và Recall giảm 3,89 điểm phần trăm.
 
 | α bị loại | Recall đêm mưa | Recall ban ngày | F1 ban ngày |
 |---|---:|---:|---:|
@@ -85,41 +97,47 @@ Từ mức gốc, mỗi chỉ số được giảm tối đa 4 điểm phần tr
 | 65% | 100,00% | 86,67% | 88,64% |
 | 85% | 100,00% | 77,22% | 81,05% |
 
-Cả ba tỷ lệ đều vi phạm hai ràng buộc. Ở ngưỡng 0,50, `det-v2` đạt F1 đêm mưa **99,16%**, Precision ban ngày **94,83%** và FPR ban ngày **9/180 = 5,00%**, vừa chạm giới hạn. Sai số hiệu chuẩn xác suất ECE là **0,033207**.
+Ở tỷ lệ 45%, mô hình vẫn bỏ sót một ca đêm mưa. Tăng lên 65% hoặc 85% giúp mô hình nhận ra cả 60 ca. Tuy nhiên, cả ba tỷ lệ trong bảng đều khiến F1 và Recall ban ngày xuống dưới mức cho phép.
+
+Sau khi thử 15 ngưỡng, tôi giữ ngưỡng 0,50 cho `det-v2`. F1 đêm mưa đạt 99,16% và Precision ban ngày đạt 94,83%. Trong 180 ca âm tính ban ngày có 9 báo động giả, nên FPR bằng 9/180 = 5,00%, vừa chạm giới hạn. Sai số hiệu chuẩn xác suất ECE là 0,033207.
 
 ![Recall trên tập thật, tập lẫn ảnh sinh và ngưỡng bảo vệ ban ngày](../results/fig_cp5_mixing.png)
 
-Đường nét đứt dùng 240 mẫu tổng hợp lấy từ chính nguồn huấn luyện và 60 mẫu thật. Nếu chỉ tối đa hóa Recall trên tập này, ta sẽ chọn α = 65% vì đạt 94,51%. Lựa chọn đó làm F1 ban ngày giảm 8,26 điểm phần trăm trên dữ liệu thật. Tập lẫn ảnh sinh vừa chứa mẫu mô hình đã thấy, vừa đánh giá sai tỷ trọng các điều kiện vận hành.
+Nếu chọn theo đỉnh của đường nét đứt, tôi sẽ lấy α = 65% vì Recall trên tập này đạt 94,51%. Tuy nhiên, 240 mẫu tổng hợp trong đó đã được dùng để huấn luyện. Chỉ 60 mẫu còn lại là dữ liệu thật. Tỷ lệ này cũng khác hẳn điều kiện vận hành. Trên tập kiểm định thật, lựa chọn 65% khiến F1 ban ngày giảm 8,26 điểm phần trăm.
 
 ### Bốn lỗi cài sẵn
 
 | Lỗi và vị trí | Hậu quả và cách sửa |
 |---|---|
-| B1 · `audit.optimism_gap` | Phép trừ ngược dấu khiến mức thổi phồng dương thành âm. Lấy Recall chia theo khung trừ Recall chia theo cảnh. |
-| B2 · `label_trust.box_area` | Hai cạnh âm nhân với nhau tạo diện tích dương giả, có thể làm tăng IoU của hai hộp rời nhau. Chặn từng cạnh ở 0 trước khi nhân. |
-| B3 · `sim_adapt.channel_mean_std` | Dùng chung thống kê cho mọi kênh làm sai phép căn chỉnh đặc trưng. Tính theo từng cột với `axis=0` và chặn độ lệch chuẩn ở 10⁻⁶. |
-| B4 · `mixing.expected_calibration_error` | Trung bình đều các nhóm xác suất làm nhóm ít mẫu ảnh hưởng quá lớn. Nhân sai số từng nhóm với tỷ lệ mẫu của nhóm đó. |
+| B1 · `audit.optimism_gap` | Phép trừ bị đảo dấu nên điểm bị thổi phồng lại cho kết quả âm. Công thức đúng lấy Recall khi chia theo khung trừ Recall khi chia theo cảnh. |
+| B2 · `label_trust.box_area` | Nếu cả chiều rộng và chiều cao của phần giao đều âm, tích của chúng lại dương. Hai hộp rời nhau vì thế vẫn có thể có IoU dương. Đặt từng kích thước âm về 0 trước khi nhân sẽ tránh lỗi này. |
+| B3 · `sim_adapt.channel_mean_std` | Dùng chung một giá trị trung bình và một độ lệch chuẩn cho mọi kênh làm sai thang đo của từng kênh. Bản sửa tính riêng từng cột bằng `axis=0` và đặt độ lệch chuẩn tối thiểu là 10⁻⁶. |
+| B4 · `mixing.expected_calibration_error` | Lấy trung bình đều khiến một nhóm chỉ có vài mẫu ảnh hưởng ngang với nhóm có hàng trăm mẫu. Khi tính ECE, mỗi nhóm cần có trọng số bằng tỷ lệ mẫu của nhóm đó trong toàn tập. |
 
 ## 6. Đối chiếu dự đoán và đề xuất cho Buổi 13
 
-1. **Chia theo khung — đúng.** Recall đêm mưa tăng từ 55,00% lên 95,45% khi toàn bộ khung kiểm định thuộc các cảnh đã xuất hiện trong tập huấn luyện.
-2. **Trộn trực tiếp dữ liệu AI — đúng một phần.** Recall ban ngày giảm nhẹ từ 95,56% xuống 94,44% như dự đoán. Recall đêm mưa lại giảm từ 55,00% xuống 45,00%. Phép đo riêng bên dưới giúp tách ảnh hưởng của dữ liệu AI khỏi dữ liệu mô phỏng.
-3. **Lặp mẫu — đúng.** Ví dụ dự đoán xét riêng 24 khung. Thí nghiệm cá nhân có 12 khung đêm mưa và tính trên toàn tập. ESS chỉ đạt 215,27 trên 852 lượt danh nghĩa.
-4. **Nhiễu theo log thật — đúng.** Recall đêm mưa đạt 98,33%, cao hơn 43,33 điểm phần trăm so với nhiễu rộng. Tỷ lệ mất tín hiệu sát thực tế giúp giữ lại nhiều thông tin hơn.
-5. **Quên nhóm cũ — đúng về F1.** Khi α = 85%, F1 ban ngày giảm 15,85 điểm phần trăm. Recall cũng giảm 18,33 điểm, nên mô hình còn bỏ sót nhiều đối tượng ban ngày.
+1. **Chia theo khung.** Đúng như dự đoán, Recall đêm mưa tăng từ 55,00% lên 95,45%. Cả tập kiểm định đều gồm các khung thuộc những cảnh mô hình từng thấy.
+2. **Trộn trực tiếp dữ liệu AI.** Tôi dự đoán đúng mức giảm nhẹ của Recall ban ngày, từ 95,56% xuống 94,44%. Riêng đêm mưa, tôi đã đoán sai chiều. Recall giảm từ 55,00% xuống 45,00% khi chỉ bổ sung dữ liệu AI chưa lọc.
+3. **Lặp mẫu.** Dự đoán đúng về lượng thông tin thu được. Ví dụ ở mục 1 xét riêng 24 khung, còn thí nghiệm dùng 12 khung đêm mưa và tính ESS trên toàn tập. Việc tăng trọng số cho cùng 12 khung khiến 852 lượt danh nghĩa chỉ tương đương 215,27 mẫu theo công thức Kish.
+4. **Thêm nhiễu theo log thật.** Cách này giữ được nhiều tín hiệu hữu ích hơn như dự đoán. Recall đêm mưa đạt 98,33%, cao hơn 43,33 điểm phần trăm so với khi thêm nhiễu rộng.
+5. **Quên nhóm cũ.** F1 ban ngày giảm 15,85 điểm phần trăm khi α = 85%, đúng với dự đoán. Ban đầu tôi chú ý đến nguy cơ báo nhầm. Kết quả cho thấy mô hình còn bỏ sót nhiều đối tượng hơn, với Recall giảm 18,33 điểm phần trăm.
 
-### Đo bổ sung cho dự đoán 2
+### Nếu chỉ trộn dữ liệu AI thì sao?
 
-Đối chứng chưa lọc trong [kết quả CP5](../results/cp5_mixing.json) gộp cả hai nguồn tổng hợp. Để xét riêng `gen_pool`, phép đo bổ sung giữ nguyên `honest_val_mask`, chỉ trộn dữ liệu thật với dữ liệu AI ở α = 0,30 bằng `make_same_budget_mix`, huấn luyện bằng `train_detector_head` và đánh giá ở ngưỡng 0,50. Các dòng dưới đây được tính riêng trên dữ liệu cá nhân, ngoài kết quả chuẩn của `run.py all`.
+Dự đoán 2 dễ bị đánh giá nhầm nếu chỉ nhìn vào mức 61,67% trong [kết quả CP5](../results/cp5_mixing.json). Ở phép đo đó, phần dữ liệu tổng hợp gồm cả `gen_pool` lẫn dữ liệu mô phỏng.
 
-| Phần dữ liệu AI đưa vào train | Số mẫu AI | Recall đêm mưa | Recall ban ngày |
+Để tách riêng ảnh hưởng của dữ liệu AI, Codex thực hiện thêm ba phép đo trên dữ liệu cá nhân. Cả ba cùng dùng `honest_val_mask`, trộn dữ liệu thật với dữ liệu AI ở α = 0,30 bằng `make_same_budget_mix`, huấn luyện bằng `train_detector_head` và đánh giá ở ngưỡng 0,50. Đây là kết quả bổ sung ngoài các tệp do `run.py all` tạo ra.
+
+| Dữ liệu AI dùng để huấn luyện | Số mẫu AI | Recall đêm mưa | Recall ban ngày |
 |---|---:|---:|---:|
 | Toàn bộ dữ liệu gốc | 640 | 27/60 = 45,00% | 170/180 = 94,44% |
 | Chỉ loại rò rỉ và gần trùng | 533 | 24/60 = 40,00% | 168/180 = 93,33% |
 | Kiểm chứng nhãn rồi loại rò rỉ và gần trùng | 338 | 58/60 = 96,67% | 166/180 = 92,22% |
 
-Dòng đầu còn rò rỉ nên chỉ dùng để đối chiếu với tình huống trộn thẳng. So sánh hai dòng cuối, bộ lọc nhãn giúp nhận ra thêm 34 ca đêm mưa nhưng bỏ sót thêm 2 ca ban ngày. Điều này cho thấy cần kiểm chứng nhãn trước khi ưu tiên mẫu khó.
+Dòng đầu trả lời câu hỏi về việc trộn thẳng, nhưng vẫn có mẫu rò rỉ từ tập kiểm định. Để đánh giá riêng bước kiểm chứng nhãn, tôi so sánh hai dòng cuối vì cả hai đã loại mẫu rò rỉ và gần trùng. Sau khi lọc nhãn, mô hình nhận ra thêm 34 ca đêm mưa và bỏ sót thêm 2 ca ban ngày. Với kết quả này, tôi sẽ kiểm tra độ tin cậy của nhãn trước khi ưu tiên những mẫu mà mô hình thấy khó.
 
 ### Đề xuất kiểm định vòng kín
 
-Chuyển `det-v2` sang bước phát lại log trên các cảnh mới, tách biệt với tập đã dùng để chọn α và ngưỡng. Chạy hai phiên bản trên cùng tuyến và cùng điều kiện, đếm số người hoặc xe đạp bị bỏ sót, số lần phanh nhầm và thời gian phản ứng. Ưu tiên kiểm tra các cảnh ban ngày vì FPR đã chạm 5% và Recall chỉ cao hơn mức sàn khoảng 0,11 điểm phần trăm. Nếu vượt giới hạn, giữ `v1` và thử lại α = 20% trước khi cân nhắc phát hành.
+Tôi đề xuất phát lại log của những cảnh chưa dùng để chọn α hay ngưỡng quyết định. Trên cùng tuyến đường và trong cùng điều kiện, cần so sánh `det-v2` với phiên bản cũ về số người đi bộ hoặc xe đạp bị bỏ sót, số lần phanh nhầm và thời gian phản ứng.
+
+Tôi sẽ kiểm tra các cảnh ban ngày trước. FPR đã chạm 5% và Recall chỉ cao hơn mức tối thiểu khoảng 0,11 điểm phần trăm. Nếu FPR vượt 5% hoặc Recall giảm quá 4 điểm phần trăm so với mô hình gốc, tôi đề xuất giữ `v1` và thử lại α = 20% trước khi cân nhắc phát hành.
